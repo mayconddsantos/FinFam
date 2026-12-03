@@ -123,40 +123,39 @@ with aba_resumo:
         df["data"] = pd.to_datetime(df["data"])
         hoje = date.today()
         col_m, col_a = st.columns(2)
-        mes_sel = col_m.selectbox("Mês", range(1, 13), index=hoje.month - 1, key="mes_resumo")
-        ano_sel = col_a.number_input("Ano", value=hoje.year, step=1, key="ano_resumo")
+        mes_sel = col_m.selectbox("Mês", range(1, 13), index=hoje.month - 1)
+        ano_sel = col_a.number_input("Ano", value=hoje.year, step=1, format="%d")
 
+        # Data limite do mês anterior ao selecionado (ex.: se mês = 12/2026 -> até 2026-12-01 exclusivo)
+        inicio_mes_atual = pd.Timestamp(year=int(ano_sel), month=int(mes_sel), day=1)
+
+        # Transações anteriores ao mês selecionado (ex.: até o final de novembro)
+        df_anteriores = df[df["data"] < inicio_mes_atual]
+        rec_ant = df_anteriores[df_anteriores["tipo"] == "Receita"]["valor"].sum()
+        desp_ant = df_anteriores[df_anteriores["tipo"] == "Despesa"]["valor"].sum()
+        saldo_anterior = rec_ant - desp_ant
+
+        # Transações apenas do mês selecionado (ex.: dezembro)
         df_mes = df[(df["data"].dt.month == mes_sel) & (df["data"].dt.year == ano_sel)]
         receitas = df_mes[df_mes["tipo"] == "Receita"]["valor"].sum()
         despesas = df_mes[df_mes["tipo"] == "Despesa"]["valor"].sum()
-        saldo = receitas - despesas
 
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Receitas", f"R$ {receitas:,.2f}")
-        c2.metric("Despesas", f"R$ {despesas:,.2f}")
-        c3.metric("Saldo", f"R$ {saldo:,.2f}")
+        # Saldo final do mês = saldo anterior + resultado do mês atual
+        saldo_final = saldo_anterior + (receitas - despesas)
+
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Saldo Anterior", f"R$ {saldo_anterior:,.2f}")
+        c2.metric("Receitas", f"R$ {receitas:,.2f}")
+        c3.metric("Despesas", f"R$ {despesas:,.2f}")
+        c4.metric("Saldo Final", f"R$ {saldo_final:,.2f}", delta=f"R$ {(receitas - despesas):,.2f} no mês")
 
         st.divider()
-
         df_despesas = df_mes[df_mes["tipo"] == "Despesa"]
         if not df_despesas.empty:
             st.subheader("Despesas por Categoria")
             fig = px.pie(df_despesas, values="valor", names="categoria", hole=0.4)
             fig.update_layout(margin=dict(t=20, b=20, l=20, r=20))
             st.plotly_chart(fig, use_container_width=True)
-
-            st.subheader("Despesas por Natureza")
-            fig_nat = px.pie(
-                df_despesas,
-                values="valor",
-                names="natureza",
-                hole=0.4,
-                color_discrete_sequence=["#FF6B6B", "#4ECDC4"],
-            )
-            fig_nat.update_layout(margin=dict(t=20, b=20, l=20, r=20))
-            st.plotly_chart(fig_nat, use_container_width=True)
-        else:
-            st.write("Nenhuma despesa registrada neste mês.")
 
 # ABA 3: HISTÓRICO E EXCLUSÃO
 with aba_historico:
