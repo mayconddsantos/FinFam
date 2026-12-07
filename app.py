@@ -75,6 +75,7 @@ with aba_lancar:
         "Lazer",
         "Contas",
         "Compras",
+        "Educação",
         "Outros",
     ]
     categorias_receita = ["Salário", "Renda Extra", "Investimentos", "Outros"]
